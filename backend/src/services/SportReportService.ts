@@ -95,8 +95,51 @@ export class SportReportService {
     return venues.map((v: any) => v.venue).filter(Boolean);
   }
 
+  static computeFinancialTotals(data: {
+    participant: number;
+    absenteesCount: number;
+    chipInAmount: number;
+    penaltyAmount: number;
+    detailPengeluaran: { keterangan: string; cost: number }[];
+    detailPemasukan: { keterangan: string; cost: number }[];
+  }) {
+    const customPemasukan = (data.detailPemasukan || []).filter((d) => {
+      const ket = d.keterangan || "";
+      const isAutoChipIn = /^Chip-in Hadir \(\d+ org\)$/.test(ket);
+      const isAutoPenalty = /^Penalty Tidak Hadir \(\d+ org\)$/.test(ket);
+      return !isAutoChipIn && !isAutoPenalty;
+    });
+
+    const chipInTotal = data.participant * data.chipInAmount;
+    const penaltyTotal = data.absenteesCount * data.penaltyAmount;
+
+    const fullPemasukan: { keterangan: string; cost: number }[] = [...customPemasukan];
+    if (data.participant > 0) {
+      fullPemasukan.unshift({
+        keterangan: `Chip-in Hadir (${data.participant} org)`,
+        cost: chipInTotal,
+      });
+    }
+    if (data.absenteesCount > 0) {
+      fullPemasukan.push({
+        keterangan: `Penalty Tidak Hadir (${data.absenteesCount} org)`,
+        cost: penaltyTotal,
+      });
+    }
+
+    const totalPemasukan = fullPemasukan.reduce((sum, item) => sum + item.cost, 0);
+    const totalPengeluaran = (data.detailPengeluaran || []).reduce((sum, item) => sum + item.cost, 0);
+
+    return {
+      detailPemasukan: fullPemasukan,
+      totalPemasukan,
+      totalPengeluaran,
+    };
+  }
+
   static async createReport(data: z.infer<typeof createSportReportSchema> & { createdById: number }) {
-    return await SportReport.create(data);
+    const computed = SportReportService.computeFinancialTotals(data);
+    return await SportReport.create({ ...data, ...computed });
   }
 
   static async updateReport(id: number, data: z.infer<typeof updateSportReportSchema>) {
@@ -104,7 +147,16 @@ export class SportReportService {
     if (!report) {
       throw new NotFoundError("Sport report not found");
     }
-    return await report.update(data);
+    const merged = {
+      participant: data.participant ?? report.participant,
+      absenteesCount: data.absenteesCount ?? report.absenteesCount,
+      chipInAmount: data.chipInAmount ?? report.chipInAmount,
+      penaltyAmount: data.penaltyAmount ?? report.penaltyAmount,
+      detailPengeluaran: data.detailPengeluaran ?? report.detailPengeluaran,
+      detailPemasukan: data.detailPemasukan ?? report.detailPemasukan,
+    };
+    const computed = SportReportService.computeFinancialTotals(merged);
+    return await report.update({ ...data, ...computed });
   }
 
   static async deleteReport(id: number) {

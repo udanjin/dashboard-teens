@@ -2,3 +2,8 @@ node_modules
 npm-debug.log
 .git
 .env
+.env.*
+prod_backup.json
+*backup*.json
+scripts
+src/__tests__

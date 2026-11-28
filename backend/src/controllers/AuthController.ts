@@ -44,8 +44,8 @@ export class AuthController {
   @Get("me")
   @Middleware(authMiddleware)
   private getMe(req: AuthenticatedRequest, res: Response): void {
-    const { userId, username, name, roles, permissions, gender, grade, dob } = req.user!;
-    res.json({ id: userId, username, name, roles, permissions, gender, grade, dob });
+    const { userId, username, name, roles, permissions, gender, grade, dob, fcId } = req.user!;
+    res.json({ id: userId, username, name, roles, permissions, gender, grade, dob, fcId });
   }
 
   @Get("pending")

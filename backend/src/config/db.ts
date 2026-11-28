@@ -19,7 +19,11 @@ const sequelize = new Sequelize(
     port: Number(process.env.SUPABASE_PORT) || 5432,
     dialect: "postgres",
     dialectOptions: {
-      ssl: { require: true, rejectUnauthorized: false },
+      ssl: {
+        require: true,
+        rejectUnauthorized: process.env.DB_SSL_REJECT_UNAUTHORIZED === "true",
+        ...(process.env.SUPABASE_CA_CERT ? { ca: process.env.SUPABASE_CA_CERT } : {}),
+      },
     },
     pool: { max: 5, min: 0, acquire: 30000, idle: 10000 },
     logging: false,

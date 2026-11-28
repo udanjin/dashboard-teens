@@ -36,3 +36,7 @@ yarn-error.log*
 # Migration scripts
 /backend/scripts/
 /backend/seed-admin.ts
+
+# Backups & sensitive dumps
+/backend/prod_backup.json
+*backup*.json

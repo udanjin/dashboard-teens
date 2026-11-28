@@ -23,7 +23,7 @@ export class CashAdjustmentController {
   }
 
   @Post("")
-  @Middleware([authMiddleware, requirePermission(PERMISSIONS.SPORTS_MANAGE)])
+  @Middleware([authMiddleware, requirePermission(PERMISSIONS.CASH_ADJUSTMENT_MANAGE)])
   private async create(req: AuthenticatedRequest, res: Response, next: NextFunction) {
     try {
       const data = createCashAdjustmentSchema.parse(req.body);
@@ -36,7 +36,7 @@ export class CashAdjustmentController {
   }
 
   @Delete(":id")
-  @Middleware([authMiddleware, requirePermission(PERMISSIONS.SPORTS_MANAGE)])
+  @Middleware([authMiddleware, requirePermission(PERMISSIONS.CASH_ADJUSTMENT_MANAGE)])
   private async delete(req: AuthenticatedRequest, res: Response, next: NextFunction): Promise<void> {
     try {
       const { id } = idParamSchema.parse(req.params);

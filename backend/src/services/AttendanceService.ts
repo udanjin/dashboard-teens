@@ -4,7 +4,7 @@ import User from "../models/User";
 import Member from "../models/Member";
 import Attendance from "../models/Attendance";
 import AttendanceHistory from "../models/AttendanceHistory";
-import { NotFoundError } from "../errors/AppError";
+import { NotFoundError, ForbiddenError } from "../errors/AppError";
 import dayjs from "dayjs";
 
 export class AttendanceService {
@@ -42,7 +42,19 @@ export class AttendanceService {
     const transaction = await sequelize.transaction();
 
     try {
+      const leader = await User.findByPk(leaderId, {
+        include: [{ model: Member, as: "members", attributes: ["id"] }],
+        transaction,
+      });
+      if (!leader) throw new NotFoundError("Leader not found");
+
+      const ownedMemberIds = new Set<number>(
+        ((leader as any).members || []).map((m: Member) => m.id)
+      );
       const inputMemberIds = attendances.map((a) => a.memberId);
+      if (inputMemberIds.some((id: number) => !ownedMemberIds.has(id))) {
+        throw new ForbiddenError("You do not have permission to modify attendance for one or more members");
+      }
       
       const existingAttendances = await Attendance.findAll({
         where: { date, memberId: { [Op.in]: inputMemberIds } },

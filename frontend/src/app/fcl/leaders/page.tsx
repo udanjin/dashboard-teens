@@ -57,9 +57,7 @@ interface ProcessedFamilyCell extends FamilyCellSummary {
 export default function FclLeadersSummaryPage() {
   const { user } = useAuth();
   const { hasPermission } = useRoleAccess();
-  const canViewSummary =
-    hasPermission(PERMISSIONS.FCL_VIEW_SUMMARY) ||
-    hasPermission(PERMISSIONS.FCL_VIEW);
+  const canViewSummary = hasPermission(PERMISSIONS.FCL_VIEW_SUMMARY);
 
   const [filterDate, setFilterDate] = useState<Dayjs>(dayjs());
   const [summaryData, setSummaryData] = useState<FamilyCellSummary[]>([]);

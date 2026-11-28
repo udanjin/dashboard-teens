@@ -70,7 +70,7 @@ export class FclController {
   }
 
   @Get("weekly-stats")
-  @Middleware([authMiddleware, requirePermission(PERMISSIONS.FCL_VIEW)])
+  @Middleware([authMiddleware, requirePermission(PERMISSIONS.FCL_VIEW_SUMMARY)])
   private async getFclWeeklyStats(req: AuthenticatedRequest, res: Response, next: NextFunction): Promise<void> {
     try {
       const filters = weeklyStatsSchema.parse(req.query);
@@ -85,9 +85,12 @@ export class FclController {
   @Middleware([authMiddleware, requirePermission(PERMISSIONS.FCL_MANAGE_MEMBERS)])
   private async requestDeleteMember(req: AuthenticatedRequest, res: Response, next: NextFunction): Promise<void> {
     try {
+      const leaderId = req.user?.userId;
+      if (!leaderId) throw new BadRequestError("Unauthorized");
+
       const { id } = idParamSchema.parse(req.params);
       const { reason } = requestDeleteSchema.parse(req.body);
-      await FclService.requestDeleteMember(id, reason);
+      await FclService.requestDeleteMember(leaderId, id, reason);
       res.json({ message: "Deletion request submitted for approval." });
     } catch (err) {
       next(err);

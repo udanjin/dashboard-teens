@@ -50,22 +50,25 @@ export default function UserManagementPage() {
   });
 
   const fetchPendingUsers = useCallback(async () => {
+    if (!canAccessApproval) return [];
     const res = await userService.getPendingUsers();
     return res.data;
-  }, []);
+  }, [canAccessApproval]);
 
   const fetchApprovedUsers = useCallback(async () => {
+    if (!canAccessApproval) return [];
     const res = await userService.getApprovedUsers();
     return res.data;
-  }, []);
+  }, [canAccessApproval]);
 
   const { data: pendingData, loading: pendingLoading, refresh: refreshPending } = useTableData(fetchPendingUsers);
   const { data: approvedData, loading: approvedLoading, refresh: refreshApproved } = useTableData(fetchApprovedUsers);
 
   useEffect(() => {
+    if (!canManageApproval) return;
     userService.getRoles().then((res) => setAvailableRoles(res.data)).catch(() => {});
     userService.getFamilyCells().then((res) => setFamilyCells(res.data)).catch(() => {});
-  }, []);
+  }, [canManageApproval]);
 
   const roleOptions: FieldOption[] = availableRoles.map((r) => ({
     label: r.name.toUpperCase(),

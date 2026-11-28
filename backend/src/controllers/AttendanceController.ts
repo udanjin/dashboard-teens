@@ -55,8 +55,28 @@ export class AttendanceController {
     }
   }
 
+  @Get("history/monthly/:memberId")
+  @Middleware([authMiddleware, requirePermission(PERMISSIONS.FCL_VIEW_SUMMARY)])
+  private async getMonthlyHistory(req: AuthenticatedRequest, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const leaderId = req.user?.userId;
+      if (!leaderId) throw new BadRequestError("Leader ID is missing from token");
+
+      const memberId = parseInt(req.params.memberId, 10);
+      if (isNaN(memberId)) {
+        throw new BadRequestError("Invalid memberId");
+      }
+
+      const { month, year } = getMonthlyHistorySchema.parse(req.query);
+      const history = await AttendanceService.getMonthlyAttendanceHistory(memberId, month, year);
+      res.json(history);
+    } catch (err) {
+      next(err);
+    }
+  }
+
   @Get("history/:memberId/:date")
-  @Middleware([authMiddleware, requirePermission(PERMISSIONS.ATTENDANCE_VIEW)])
+  @Middleware([authMiddleware, requirePermission(PERMISSIONS.FCL_VIEW_SUMMARY)])
   private async getHistory(req: AuthenticatedRequest, res: Response, next: NextFunction): Promise<void> {
     try {
       const leaderId = req.user?.userId;
@@ -70,26 +90,6 @@ export class AttendanceController {
       }
 
       const history = await AttendanceService.getAttendanceHistory(memberId, date);
-      res.json(history);
-    } catch (err) {
-      next(err);
-    }
-  }
-
-  @Get("history/monthly/:memberId")
-  @Middleware([authMiddleware, requirePermission(PERMISSIONS.ATTENDANCE_VIEW)])
-  private async getMonthlyHistory(req: AuthenticatedRequest, res: Response, next: NextFunction): Promise<void> {
-    try {
-      const leaderId = req.user?.userId;
-      if (!leaderId) throw new BadRequestError("Leader ID is missing from token");
-
-      const memberId = parseInt(req.params.memberId, 10);
-      if (isNaN(memberId)) {
-        throw new BadRequestError("Invalid memberId");
-      }
-
-      const { month, year } = getMonthlyHistorySchema.parse(req.query);
-      const history = await AttendanceService.getMonthlyAttendanceHistory(memberId, month, year);
       res.json(history);
     } catch (err) {
       next(err);

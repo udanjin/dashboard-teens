@@ -8,6 +8,7 @@ export const PERMISSIONS = {
 
   SPORTS_VIEW: "sports:view",
   SPORTS_MANAGE: "sports:manage",
+  CASH_ADJUSTMENT_MANAGE: "sports:manage_adjustments",
 
   ATTENDANCE_VIEW: "attendance:view",
   ATTENDANCE_MANAGE: "attendance:manage",

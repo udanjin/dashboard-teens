@@ -1,9 +1,17 @@
 import { Op, Sequelize } from "sequelize";
 import dayjs from "dayjs";
 import ExcelJS from "exceljs";
-import { User, Member, Role, Attendance } from "../models";
+import { User, Member, Attendance, FamilyCell } from "../models";
 
 export class ExportService {
+  static sanitizeExcelText(value: unknown): string {
+    const str = String(value ?? "");
+    if (/^[=+\-@\t\r]/.test(str)) {
+      return `'${str}`;
+    }
+    return str;
+  }
+
   static async generateFclExcel(
     startMonth: number,
     startYear: number,
@@ -54,41 +62,38 @@ export class ExportService {
     });
     headerRow.height = 28;
 
+    const familyCells = await FamilyCell.findAll({
+      attributes: ["id", "name", "grade"],
+      include: [
+        {
+          model: User,
+          as: "leaders",
+          attributes: ["id", "username", "gender"],
+          where: { status: "approved" },
+          required: true,
+        },
+        {
+          model: Member,
+          as: "members",
+          attributes: ["id", "name"],
+        },
+      ],
+    });
+
+    const allMemberIds = familyCells.flatMap((fc: any) =>
+      (fc.members || []).map((m: Member) => m.id)
+    );
+
     // Collect data for each month in the range
     let currentDate = startDate;
     let rowIndex = 4;
 
     while (currentDate.isBefore(endDate.add(1, "month"), "month")) {
-      const month = currentDate.month() + 1;
-      const year = currentDate.year();
       const monthLabel = currentDate.format("MMMM");
+      const year = currentDate.year();
 
       const monthStart = currentDate.startOf("month").format("YYYY-MM-DD");
       const monthEnd = currentDate.endOf("month").format("YYYY-MM-DD");
-
-      // Get all leaders with members
-      const leaders = await User.findAll({
-        attributes: ["id", "username", "grade", "gender"],
-        include: [
-          {
-            model: Role,
-            as: "roles",
-            where: { name: { [Op.in]: ["leader"] } },
-            attributes: [],
-            through: { attributes: [] },
-          },
-          {
-            model: Member,
-            as: "members",
-            attributes: ["id", "name", "grade"],
-            through: { attributes: [] },
-          },
-        ],
-      });
-
-      const allMemberIds = leaders.flatMap((l: any) =>
-        l.members.map((m: Member) => m.id)
-      );
 
       const attendanceCounts = allMemberIds.length > 0
         ? await Attendance.findAll({
@@ -107,9 +112,11 @@ export class ExportService {
           })
         : [];
 
-      for (const leader of leaders) {
-        const leaderData = leader as any;
-        for (const member of leaderData.members) {
+      for (const fc of familyCells as any[]) {
+        const leaderNames = (fc.leaders || []).map((l: any) => l.username).join(", ");
+        const gender = fc.leaders?.[0]?.gender ?? null;
+
+        for (const member of fc.members || []) {
           const presentRecord = (attendanceCounts as any[]).find(
             (p) => p.memberId === member.id && p.status === 0
           );
@@ -120,10 +127,10 @@ export class ExportService {
           const absentCount = absentRecord ? parseInt(absentRecord.count, 10) : 0;
 
           const row = sheet.getRow(rowIndex);
-          row.getCell(1).value = leaderData.username;
-          row.getCell(2).value = member.name;
-          row.getCell(3).value = member.grade ?? leaderData.grade;
-          row.getCell(4).value = member.gender ?? leaderData.gender;
+          row.getCell(1).value = ExportService.sanitizeExcelText(leaderNames);
+          row.getCell(2).value = ExportService.sanitizeExcelText(member.name);
+          row.getCell(3).value = fc.grade;
+          row.getCell(4).value = gender;
           row.getCell(5).value = presentCount;
           row.getCell(6).value = absentCount;
           row.getCell(7).value = monthLabel;

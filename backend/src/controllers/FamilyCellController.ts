@@ -1,12 +1,14 @@
 import { Controller, Get, Middleware } from "@overnightjs/core";
 import { Request, Response, NextFunction } from "express";
 import { authMiddleware } from "../middleware/auth";
+import { requirePermission } from "../middleware/roleAuth";
 import { FamilyCell, User } from "../models";
+import { PERMISSIONS } from "../types";
 
 @Controller("api/family-cells")
 export class FamilyCellController {
   @Get()
-  @Middleware([authMiddleware])
+  @Middleware([authMiddleware, requirePermission([PERMISSIONS.APPROVAL_VIEW, PERMISSIONS.APPROVAL_MANAGE, PERMISSIONS.FCL_VIEW_SUMMARY])])
   private async getAllFamilyCells(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
       const familyCells = await FamilyCell.findAll({

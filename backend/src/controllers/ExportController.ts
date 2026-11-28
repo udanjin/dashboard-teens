@@ -28,6 +28,18 @@ export class ExportController {
         throw new BadRequestError("Month and year must be valid numbers");
       }
 
+      if (sm < 1 || sm > 12 || em < 1 || em > 12 || sy < 2020 || sy > 2100 || ey < 2020 || ey > 2100) {
+        throw new BadRequestError("Month must be between 1 and 12 and year between 2020 and 2100");
+      }
+
+      const monthSpan = (ey - sy) * 12 + (em - sm);
+      if (monthSpan < 0) {
+        throw new BadRequestError("End date must not precede start date");
+      }
+      if (monthSpan > 24) {
+        throw new BadRequestError("Export range cannot exceed 24 months");
+      }
+
       const buffer = await ExportService.generateFclExcel(sm, sy, em, ey);
 
       const filename = sm === em && sy === ey

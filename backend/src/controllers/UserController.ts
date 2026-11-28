@@ -2,11 +2,11 @@ import { Controller, Get, Put, Delete, Middleware } from "@overnightjs/core";
 import { Request, Response, NextFunction } from "express";
 import { AuthenticatedRequest } from "../types";
 import jwt from "jsonwebtoken";
-import { User, Role } from "../models";
+import { User, Role, FamilyCell } from "../models";
 import { authMiddleware } from "../middleware/auth";
 import { requirePermission } from "../middleware/roleAuth";
-import { PERMISSIONS } from "../types";
-import { NotFoundError } from "../errors/AppError";
+import { PERMISSIONS, getPermissionsForRoles } from "../types";
+import { NotFoundError, ForbiddenError } from "../errors/AppError";
 import { setCookieToken } from "../utils/cookie";
 import { updateProfileSchema, updateUserSchema } from "../dtos/User.dto";
 
@@ -19,19 +19,44 @@ export class UserController {
       const userId = req.user!.userId;
       const { name, dob } = updateProfileSchema.parse(req.body);
 
-      const user = await User.findByPk(userId);
+      const user = await User.findByPk(userId, {
+        include: [
+          {
+            model: Role,
+            as: "roles",
+            attributes: ["name"],
+            through: { attributes: [] },
+          },
+          {
+            model: FamilyCell,
+            as: "familyCell",
+            attributes: ["grade", "name"],
+          },
+        ],
+      });
       if (!user) throw new NotFoundError("User not found");
+      if (user.status !== "approved") {
+        throw new ForbiddenError("Your account is no longer approved.");
+      }
 
       if (name !== undefined) user.name = name;
       if (dob !== undefined) user.dob = dob as any;
 
       await user.save();
 
-      const { iat, exp, ...restUser } = req.user! as any;
+      const roleNames = user.roles?.map((r: any) => r.name) ?? [];
+      const permissions = getPermissionsForRoles(roleNames);
+
       const updatedUserPayload = {
-        ...restUser,
+        userId: user.id,
+        username: user.username,
         name: user.name || user.username,
         dob: user.dob,
+        roles: roleNames,
+        permissions,
+        gender: user.gender,
+        grade: (user as any).familyCell?.grade || null,
+        fcId: user.fcId,
       };
 
       const token = jwt.sign(updatedUserPayload, process.env.JWT_SECRET!, {

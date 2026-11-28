@@ -40,10 +40,16 @@ async function handler(
   const forwardHeaders: Record<string, string> = {};
   req.headers.forEach((value, key) => {
     const lk = key.toLowerCase();
-    if (lk !== "host" && !HOP_BY_HOP.has(lk)) {
+    if (lk !== "host" && lk !== "x-forwarded-for" && !HOP_BY_HOP.has(lk)) {
       forwardHeaders[key] = value;
     }
   });
+  const trustedClientIp =
+    req.headers.get("x-vercel-forwarded-for")?.split(",")[0]?.trim() ||
+    req.headers.get("x-real-ip")?.trim();
+  if (trustedClientIp) {
+    forwardHeaders["x-forwarded-for"] = trustedClientIp;
+  }
 
   let backendRes: Response;
   try {

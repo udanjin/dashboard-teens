@@ -112,6 +112,9 @@ export class AuthService {
   static async approveUser(id: number, data: { roleIds: number[], fcId?: number, createFc?: boolean, fcGrade?: number, gender?: string }) {
     const user = await User.findByPk(id);
     if (!user) throw new NotFoundError("User not found");
+    if (user.status !== "pending") {
+      throw new BadRequestError("User is not in a pending state.");
+    }
 
     if (data.gender) {
       user.gender = data.gender as any;

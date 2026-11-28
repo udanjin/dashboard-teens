@@ -342,7 +342,17 @@ export class FclService {
     };
   }
 
-  static async requestDeleteMember(memberId: number, reason: string) {
+  static async requestDeleteMember(leaderId: number, memberId: number, reason: string) {
+    const leader = await User.findByPk(leaderId, {
+      include: [{ model: Member, as: "members", where: { id: memberId }, required: false }],
+    });
+    if (!leader) throw new NotFoundError("Leader not found");
+
+    const ownedMembers = (leader as any).members ?? [];
+    if (ownedMembers.length === 0) {
+      throw new ForbiddenError("You do not have permission to request deletion for this member");
+    }
+
     const member = await Member.findByPk(memberId);
     if (!member) throw new NotFoundError("Member not found");
 
@@ -394,6 +404,9 @@ export class FclService {
       if (!member) {
         throw new NotFoundError("Member not found");
       }
+      if (member.status !== "pending_deletion") {
+        throw new BadRequestError("Member is not pending deletion");
+      }
 
       await Attendance.destroy({ where: { memberId }, transaction });
       await member.destroy({ transaction });
@@ -415,7 +428,7 @@ export class FclService {
 
   static async getBirthdays(fcId: number | null) {
     let query = `
-      SELECT dob AS "date", COALESCE(name, username) AS "name", 'User' AS "type" FROM users WHERE dob IS NOT NULL
+      SELECT dob AS "date", COALESCE(name, username) AS "name", 'User' AS "type" FROM users WHERE dob IS NOT NULL AND status = 'approved'
     `;
     const replacements: any = {};
     if (fcId) {
